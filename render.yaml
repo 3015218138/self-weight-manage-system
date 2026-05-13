@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: daycheck
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python3 render_seed.py && gunicorn server:app --bind 0.0.0.0:$PORT
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: DEEPSEEK_MODEL
+        value: deepseek-v4-flash
+      - key: DEEPSEEK_BASE_URL
+        value: https://api.deepseek.com
+      - key: DEEPSEEK_TIMEOUT
+        value: "60"
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: DAYCHECK_DB_PATH
+        value: /var/data/daycheck.db
+      - key: USER1_EMAIL
+        sync: false
+      - key: USER1_PASSWORD
+        sync: false
+      - key: USER2_EMAIL
+        sync: false
+      - key: USER2_PASSWORD
+        sync: false
+    disk:
+      name: sqlite-data
+      mountPath: /var/data
+      sizeGB: 1
