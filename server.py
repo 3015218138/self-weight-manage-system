@@ -926,6 +926,7 @@ def api_training():
         "INSERT INTO training (user_id, log_date, exercise, sets, reps, weight_kg, calories_burned) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (user_id, t, exercise, sets, reps, weight if weight else None, calories_burned),
     )
+    
     conn.commit()
     conn.close()
     return jsonify({"ok": True, "date": t, "calories_burned": calories_burned})
