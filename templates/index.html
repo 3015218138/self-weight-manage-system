@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>daycheck — 每日打卡</title>
+<script src="https://cdn.jsdelivr.net/npm/vue@3.4.38/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f6f8fb;
+    --surface: #fff;
+    --surface-soft: #f8fafc;
+    --text: #172033;
+    --muted: #64748b;
+    --border: #dbe3ef;
+    --accent: #0f9f74;
+    --accent-strong: #087c5b;
+    --accent-soft: #e8f7f1;
+    --blue: #2563eb;
+    --blue-soft: #e8f0ff;
+    --amber: #d97706;
+    --amber-soft: #fff7e6;
+    --red: #dc2626;
+    --red-soft: #fff0f0;
+    --radius: 8px;
+    --shadow: 0 1px 3px rgba(15, 23, 42, .08);
+  }
+  [v-cloak] { display: none; }
+  body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.5;
+  }
+  button, input, select, textarea { font: inherit; }
+  button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; opacity: .62; }
+  .container { max-width: 1120px; margin: 0 auto; padding: 16px; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 22px 0 10px; }
+  h1 { font-size: 28px; font-weight: 800; letter-spacing: 0; }
+  h1 span { color: var(--accent); }
+  .header-meta { color: var(--muted); font-size: 14px; text-align: right; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px;
+  }
+  .card-title {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0;
+    margin-bottom: 10px;
+  }
+  .date-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+  .date-input { width: 168px; text-align: center; font-weight: 700; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 8px 14px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background .15s ease, border-color .15s ease, color .15s ease, transform .15s ease;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-sm { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+  .btn-accent { background: var(--accent); color: #fff; }
+  .btn-accent:hover { background: var(--accent-strong); }
+  .btn-outline { border-color: var(--border); color: var(--accent-strong); }
+  .btn-outline:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .btn-muted { background: var(--surface-soft); color: #42526a; border-color: var(--border); }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-state-on { background: var(--accent-soft); color: var(--accent-strong); border-color: var(--accent); }
+  .btn-state-off { background: var(--surface); color: var(--muted); border-color: var(--border); border-style: dashed; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .stat-value { min-height: 42px; font-size: 30px; font-weight: 800; letter-spacing: 0; }
+  .stat-value.small { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 18px; }
+  .stat-unit { font-size: 15px; color: var(--muted); font-weight: 700; }
+  .stat-sub { min-height: 20px; margin-top: 3px; color: var(--muted); font-size: 13px; }
+  .accent { color: var(--accent-strong); }
+  .red { color: var(--red); }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .badge-green { background: var(--accent-soft); color: var(--accent-strong); }
+  .badge-red { background: var(--red-soft); color: var(--red); }
+  .badge-blue { background: var(--blue-soft); color: var(--blue); }
+  .badge-amber { background: var(--amber-soft); color: var(--amber); }
+  .plan-focus { font-size: 16px; font-weight: 800; margin-bottom: 8px; }
+  .plan-list { display: grid; gap: 6px; list-style: none; }
+  .plan-list li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 999px; background: var(--accent); }
+  .empty { color: var(--muted); font-size: 14px; }
+  .section-title { margin: 24px 0 10px; font-size: 18px; font-weight: 800; letter-spacing: 0; }
+  .chart-wrap { position: relative; height: 252px; }
+  .chart-wrap canvas { width: 100% !important; }
+  .form-stack { display: grid; gap: 8px; }
+  .form-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  input, select, textarea {
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: #fff;
+    color: var(--text);
+    outline: none;
+  }
+  textarea { min-height: 82px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(15, 159, 116, .12); }
+  input[type="number"] { width: 112px; }
+  .full { width: 100%; }
+  .narrow { width: 78px; }
+  .medium { width: 124px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 11px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+  th { color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: 0; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover td { background: var(--surface-soft); }
+  tbody tr.active td { background: var(--accent-soft); }
+  .text-right { text-align: right; }
+  .text-muted { color: var(--muted); }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 22px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .pill-breakfast { background: #fff1c2; color: #7c4a00; }
+  .pill-lunch { background: var(--blue-soft); color: #1e40af; }
+  .pill-dinner { background: #eee8ff; color: #5b21b6; }
+  .pill-snack { background: #ffe7f1; color: #9d174d; }
+  .detail-list { display: grid; gap: 8px; }
+  .detail-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .detail-main { min-width: 0; overflow-wrap: anywhere; }
+  .detail-meta { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; white-space: nowrap; }
+  .delete-btn {
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+  }
+  .delete-btn:hover { background: var(--red-soft); color: var(--red); }
+  .alert {
+    margin: 12px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--red-soft);
+    border-radius: var(--radius);
+    background: var(--red-soft);
+    color: var(--red);
+    font-weight: 700;
+  }
+  .ai-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; margin: 14px 0; }
+  .chat-log {
+    height: 320px;
+    overflow-y: auto;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-soft);
+  }
+  .chat-msg { display: flex; margin-bottom: 10px; }
+  .chat-msg.user { justify-content: flex-end; }
+  .chat-bubble {
+    max-width: 82%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #fff;
+    border: 1px solid var(--border);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
+  .chat-msg.user .chat-bubble { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chat-form { display: grid; gap: 8px; margin-top: 10px; }
+  .ai-actions { display: grid; gap: 8px; }
+  .ai-actions .btn { justify-content: flex-start; text-align: left; white-space: normal; }
+  .ai-note, .estimate-box {
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .ai-note.warn { background: var(--amber-soft); color: var(--amber); }
+  .estimate-box { background: var(--blue-soft); color: var(--blue); font-weight: 700; }
+  .auth-wrap {
+    min-height: calc(100vh - 160px);
+    display: grid;
+    place-items: center;
+    padding: 32px 0;
+  }
+  .auth-card { width: min(420px, 100%); }
+  .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .auth-tabs .btn { justify-content: center; }
+  .auth-meta { margin-top: 10px; color: var(--muted); font-size: 13px; }
+  .account-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  .toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 1000;
+    max-width: min(360px, calc(100vw - 32px));
+    padding: 12px 16px;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, .18);
+  }
+  .toast-ok { background: var(--accent); }
+  .toast-err { background: var(--red); }
+  footer { padding: 24px 0 12px; color: var(--muted); text-align: center; font-size: 13px; }
+  footer a { color: var(--accent-strong); font-weight: 700; text-decoration: none; }
+  @media (max-width: 860px) {
+    header { align-items: flex-start; flex-direction: column; gap: 6px; }
+    .header-meta { text-align: left; }
+    .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    .ai-layout { grid-template-columns: 1fr; }
+    .stat-value { font-size: 26px; }
+    .card { padding: 15px; }
+    table { min-width: 680px; }
+    .table-scroll { overflow-x: auto; }
+    .form-row { align-items: stretch; }
+    .form-row > * { flex: 1 1 auto; }
+    input[type="number"], .narrow, .medium { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div id="app" class="container" v-cloak>
+  <header>
+    <div>
+      <h1>💪 <span>day</span>check</h1>
+      <div class="text-muted">每日体重、饮食、训练和补剂记录</div>
+    </div>
+    <div class="header-meta">
+      <template v-if="auth.user">
+        <div class="account-row">
+          <span>[[ auth.user.email ]]</span>
+          <button class="btn btn-outline btn-sm" type="button" @click="logout" :disabled="auth.loading">退出</button>
+        </div>
+        <div>[[ selectedLabel ]]</div>
+        <div v-if="loading">正在同步数据…</div>
+      </template>
+      <template v-else>
+        <div>互联网访问版</div>
+        <div v-if="auth.checking">正在检查登录状态…</div>
+      </template>
+    </div>
+  </header>
+
+  <div class="auth-wrap" v-if="auth.checking">
+    <div class="card auth-card">正在检查登录状态…</div>
+  </div>
+
+  <section class="auth-wrap" v-else-if="!auth.user">
+    <div class="card auth-card">
+      <div class="auth-tabs">
+        <button class="btn btn-sm" :class="auth.mode === 'login' ? 'btn-accent' : 'btn-outline'" type="button" @click="auth.mode = 'login'; auth.error = ''">登录</button>
+        <button class="btn btn-sm" :class="auth.mode === 'register' ? 'btn-accent' : 'btn-outline'" type="button" @click="auth.mode = 'register'; auth.error = ''">注册</button>
+      </div>
+      <div class="card-title">[[ auth.mode === 'login' ? '登录 daycheck' : '注册 daycheck' ]]</div>
+      <form class="form-stack" @submit.prevent="submitAuth" v-if="auth.mode === 'login'">
+        <input class="full" type="email" v-model.trim="auth.email" placeholder="邮箱" autocomplete="email" required>
+        <input class="full" type="password" v-model="auth.password" placeholder="密码，至少 8 位" autocomplete="current-password" required>
+        <button class="btn btn-accent" type="submit" :disabled="auth.loading">
+          登录
+        </button>
+      </form>
+      <div class="ai-note warn" v-else>
+        暂不开放自助注册。账号只能由管理员在数据库中创建，请联系管理员开通。
+      </div>
+      <div class="alert" v-if="auth.error">[[ auth.error ]]</div>
+      <p class="auth-meta">AI 功能统一使用服务端配置的 DeepSeek Key。</p>
+    </div>
+  </section>
+
+  <template v-else>
+
+  <div class="card date-bar">
+    <button class="btn btn-outline btn-sm" type="button" @click="shiftDate(-1)" aria-label="前一天">◀</button>
+    <input class="date-input" type="date" v-model="currentDate" @change="onDateChange">
+    <button class="btn btn-outline btn-sm" type="button" @click="shiftDate(1)" aria-label="后一天">▶</button>
+    <button class="btn btn-muted btn-sm" type="button" @click="goToday">今天</button>
+  </div>
+
+  <div class="alert" v-if="pageError">[[ pageError ]]</div>
+
+  <section class="grid-4">
+    <div class="card">
+      <div class="card-title">⚖️ 体重</div>
+      <div class="stat-value">[[ today.weight ? today.weight + ' kg' : '--' ]]</div>
+      <div class="stat-sub">[[ today.weight ? '已记录' : '未记录' ]]</div>
+    </div>
+    <div class="card">
+      <div class="card-title">🍽️ 热量</div>
+      <div class="stat-value">
+        [[ today.total_calories ]]
+        <span class="stat-unit">/ [[ today.calorie_target ]]</span>
+      </div>
+      <div class="stat-sub" :class="calorieRemain >= 0 ? 'accent' : 'red'">
+        [[ calorieRemain >= 0 ? '剩余 ' + calorieRemain + ' 千卡' : '超出 ' + Math.abs(calorieRemain) + ' 千卡' ]]
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">💪 训练</div>
+      <div class="stat-value">[[ today.training.length ? today.total_training_calories + ' 千卡' : '--' ]]</div>
+      <div class="stat-sub">[[ today.training.length ? today.training.length + ' 项运动' : '没记录' ]]</div>
+    </div>
+    <div class="card">
+      <div class="card-title">💊 补剂</div>
+      <div class="stat-value small">
+        <span class="badge" :class="today.supplements.creatine ? 'badge-green' : 'badge-red'">肌酸 [[ today.supplements.creatine ? '✓' : '×' ]]</span>
+        <span class="badge" :class="today.supplements.coffee ? 'badge-green' : 'badge-red'">咖啡 [[ today.supplements.coffee ? '✓' : '×' ]]</span>
+      </div>
+      <div class="stat-sub">[[ today.supplements.creatine && today.supplements.coffee ? '全部完成' : '还有未打卡' ]]</div>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-title">📅 当日训练计划</div>
+      <template v-if="today.plan">
+        <div class="plan-focus">[[ today.plan.focus ]]</div>
+        <ul class="plan-list" v-if="today.plan.exercises.length">
+          <li v-for="exercise in today.plan.exercises" :key="exercise">
+            <span class="dot"></span>
+            <span>[[ exercise ]]</span>
+          </li>
+        </ul>
+        <p class="empty" v-else>休息日，好好恢复。</p>
+      </template>
+      <p class="empty" v-else>暂无计划</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">⚡ 补剂打卡</div>
+      <div class="btn-row">
+        <button
+          class="btn"
+          :class="today.supplements.creatine ? 'btn-state-on' : 'btn-state-off'"
+          type="button"
+          :disabled="saving.sup === 'creatine'"
+          @click="checkSup('creatine')"
+        >
+          💊 [[ today.supplements.creatine ? '肌酸已打卡，点击取消' : '肌酸打卡' ]]
+        </button>
+        <button
+          class="btn"
+          :class="today.supplements.coffee ? 'btn-state-on' : 'btn-state-off'"
+          type="button"
+          :disabled="saving.sup === 'coffee'"
+          @click="checkSup('coffee')"
+        >
+          ☕ [[ today.supplements.coffee ? '咖啡已打卡，点击取消' : '咖啡打卡' ]]
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-title">📈 体重趋势（30天）</div>
+      <div class="chart-wrap"><canvas ref="weightChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📊 热量摄入（14天）</div>
+      <div class="chart-wrap"><canvas ref="calorieChart"></canvas></div>
+    </div>
+  </section>
+
+  <div class="section-title">🔥 热量缺口工具</div>
+  <section class="grid-3">
+    <div class="card">
+      <div class="card-title">基础信息</div>
+      <form class="form-stack" @submit.prevent="saveProfile">
+        <select class="full" v-model="forms.profile.sex" required>
+          <option value="">性别</option>
+          <option value="male">男</option>
+          <option value="female">女</option>
+        </select>
+        <div class="form-row">
+          <input class="narrow" type="number" v-model="forms.profile.age" placeholder="年龄" min="10" max="100" required>
+          <input class="medium" type="number" v-model="forms.profile.height_cm" placeholder="身高 cm" min="80" max="250" step="0.1" required>
+        </div>
+        <select class="full" v-model="forms.profile.activity_factor" required>
+          <option value="1.2">久坐/低活动</option>
+          <option value="1.35">轻度活动</option>
+          <option value="1.5">中等活动</option>
+          <option value="1.7">高活动</option>
+          <option value="1.9">极高活动</option>
+        </select>
+        <input class="full" type="number" v-model="forms.profile.goal_weight_kg" placeholder="目标体重 kg（可选）" min="30" max="300" step="0.1">
+        <button class="btn btn-accent btn-sm" type="submit" :disabled="saving.profile">保存基础信息</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-title">醒来/睡前体重</div>
+      <form class="form-stack" @submit.prevent="submitBodyWeights">
+        <input class="full" type="date" v-model="forms.body.date">
+        <div class="form-row">
+          <input class="medium" type="number" v-model="forms.body.morning_weight" placeholder="醒来 kg" min="30" max="300" step="0.1">
+          <input class="medium" type="number" v-model="forms.body.night_weight" placeholder="睡前 kg" min="30" max="300" step="0.1">
+        </div>
+        <button class="btn btn-accent btn-sm" type="submit" :disabled="saving.body">记录体重</button>
+      </form>
+      <p class="auth-meta">醒来体重用于趋势判断；睡前到次日醒来的变化主要反映水分和胃肠内容，不直接等于脂肪变化。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">近 [[ energy.summary.days ]] 天估算</div>
+      <template v-if="energy.summary.profile_complete && energy.summary.avg_deficit !== null">
+        <div class="stat-value small">
+          <span class="badge" :class="energy.summary.avg_deficit >= 0 ? 'badge-green' : 'badge-red'">
+            日均缺口 [[ energy.summary.avg_deficit ]] 千卡
+          </span>
+        </div>
+        <div class="stat-sub">日均摄入 [[ energy.summary.avg_intake ]] 千卡 · 日均运动 [[ energy.summary.avg_exercise ]] 千卡</div>
+        <div class="stat-sub">预计体重变化：[[ signedKg(energy.summary.predicted_weight_change_kg) ]] kg</div>
+        <div class="stat-sub" v-if="energy.summary.observed">
+          体重趋势反推缺口：[[ energy.summary.observed.estimated_daily_deficit ]] 千卡/天
+        </div>
+      </template>
+      <div class="ai-note warn" v-else>
+        先保存基础信息和醒来体重，才能估算每日总消耗。
+      </div>
+    </div>
+  </section>
+
+  <section class="card table-scroll">
+    <div class="card-title">每日缺口明细</div>
+    <table>
+      <thead>
+        <tr>
+          <th>日期</th>
+          <th>醒来</th>
+          <th>睡前</th>
+          <th class="text-right">摄入</th>
+          <th class="text-right">运动</th>
+          <th class="text-right">总消耗</th>
+          <th class="text-right">缺口</th>
+          <th class="text-right">预计变化</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="row in energy.rows" :key="row.date" :class="{ active: row.date === currentDate }" @click="selectDate(row.date)">
+          <td>[[ row.date.slice(5) ]] <span class="text-muted">[[ row.weekday ]]</span></td>
+          <td>[[ row.morning_weight ? row.morning_weight + ' kg' : '-' ]]</td>
+          <td>[[ row.night_weight ? row.night_weight + ' kg' : '-' ]]</td>
+          <td class="text-right">[[ row.intake ]]</td>
+          <td class="text-right">[[ row.exercise ]]</td>
+          <td class="text-right">[[ row.total_burn || '-' ]]</td>
+          <td class="text-right" :class="row.deficit !== null && row.deficit >= 0 ? 'accent' : 'red'">[[ row.deficit === null ? '-' : row.deficit ]]</td>
+          <td class="text-right">[[ row.predicted_weight_change_kg === null ? '-' : signedKg(row.predicted_weight_change_kg) + ' kg' ]]</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="section-title">🤖 AI 建议</div>
+  <section class="ai-layout">
+    <div class="card">
+      <div class="card-title">训练和饮食对话</div>
+      <div class="ai-note warn" v-if="aiStatus.loaded && !aiStatus.configured">
+        未检测到 DEEPSEEK_API_KEY。启动服务前配置环境变量后即可使用。
+      </div>
+      <div class="chat-log" ref="chatLog">
+        <div class="chat-msg" :class="msg.role" v-for="(msg, index) in ai.messages" :key="index">
+          <div class="chat-bubble">[[ msg.content ]]</div>
+        </div>
+        <div class="chat-msg" v-if="ai.sending">
+          <div class="chat-bubble">正在调用模型…已等待 [[ ai.elapsed ]] 秒</div>
+        </div>
+      </div>
+      <form class="chat-form" @submit.prevent="sendAiMessage()">
+        <textarea v-model.trim="ai.input" placeholder="例如：根据我最近几天记录，明天怎么安排训练和饮食？" :disabled="ai.sending"></textarea>
+        <div class="btn-row">
+          <button class="btn btn-accent btn-sm" type="submit" :disabled="ai.sending || !ai.input">发送</button>
+          <button class="btn btn-outline btn-sm" type="button" @click="quickAiPrompt('根据我最近7天的体重、饮食和运动记录，帮我安排明天的训练和三餐建议。')" :disabled="ai.sending">明日安排</button>
+          <button class="btn btn-outline btn-sm" type="button" @click="quickAiPrompt('请指出我最近几天减脂执行里最需要调整的三个地方，并给出具体做法。')" :disabled="ai.sending">找问题</button>
+        </div>
+      </form>
+    </div>
+    <div class="card">
+      <div class="card-title">使用方式</div>
+      <div class="ai-actions">
+        <div class="ai-note" v-if="aiStatus.configured">
+          当前模型：[[ aiStatus.model ]]
+        </div>
+        <button class="btn btn-outline" type="button" @click="quickAiPrompt('基于最近记录，给我一个接下来3天的训练安排，包含运动项目、强度和预计消耗。')" :disabled="ai.sending">生成 3 天训练安排</button>
+        <button class="btn btn-outline" type="button" @click="quickAiPrompt('基于最近饮食记录，给我一个更适合减脂的三餐模板，尽量贴近我已经在吃的东西。')" :disabled="ai.sending">生成饮食模板</button>
+        <button class="btn btn-outline" type="button" @click="quickAiPrompt('帮我评估最近摄入热量、运动消耗和体重变化是否匹配减脂目标。')" :disabled="ai.sending">评估热量缺口</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-title">📝 快速记录</div>
+  <section class="grid-3">
+    <div class="card">
+      <div class="card-title">⚖️ 记录体重</div>
+      <form class="form-stack" @submit.prevent="submitWeight">
+        <input class="full" type="date" v-model="forms.weight.date">
+        <div class="form-row">
+          <input class="medium" type="number" v-model="forms.weight.kg" placeholder="体重 kg" step="0.1" min="30" max="300" required>
+          <button class="btn btn-accent btn-sm" type="submit" :disabled="saving.weight">记录</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🍽️ 记录饮食</div>
+      <form class="form-stack" @submit.prevent="submitMeal">
+        <input class="full" type="date" v-model="forms.meal.date">
+        <select class="full" v-model="forms.meal.meal_type" required>
+          <option value="">选择餐别…</option>
+          <option value="早餐">早餐</option>
+          <option value="午餐">午餐</option>
+          <option value="晚餐">晚餐</option>
+          <option value="加餐">加餐</option>
+        </select>
+        <input class="full" type="text" v-model.trim="forms.meal.desc" placeholder="食物描述，尽量写份量" required @input="mealEstimate = null">
+        <div class="form-row">
+          <input class="medium" type="number" v-model="forms.meal.calories" placeholder="热量 千卡" min="0" required>
+          <button class="btn btn-outline btn-sm" type="button" @click="estimateMealCalories" :disabled="saving.estimateCalories || !forms.meal.desc">AI 估算</button>
+          <button class="btn btn-accent btn-sm" type="submit" :disabled="saving.meal">记录</button>
+        </div>
+        <div class="estimate-box" v-if="mealEstimate">
+          估算：[[ mealEstimate.calories ]] 千卡 · 置信度：[[ confidenceLabel(mealEstimate.confidence) ]]
+          <span v-if="mealEstimate.explanation"> · [[ mealEstimate.explanation ]]</span>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-title">💪 记录运动</div>
+      <form class="form-stack" @submit.prevent="submitTraining">
+        <input class="full" type="date" v-model="forms.training.date">
+        <input class="full" type="text" list="training-options" v-model.trim="forms.training.exercise" placeholder="选择或输入运动项目" required>
+        <datalist id="training-options">
+          <option v-for="item in trainingOptions" :key="item" :value="item"></option>
+        </datalist>
+        <div class="form-row">
+          <input class="medium" type="number" v-model="forms.training.calories_burned" placeholder="消耗 千卡" min="0" required>
+          <button class="btn btn-accent btn-sm" type="submit" :disabled="saving.training">记录</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <div class="section-title">📋 最近记录</div>
+  <section class="card table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>日期</th>
+          <th>体重</th>
+          <th>饮食</th>
+          <th class="text-right">热量</th>
+          <th>训练</th>
+          <th>肌酸</th>
+          <th>咖啡</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="row in history" :key="row.date" :class="{ active: row.date === currentDate }" @click="selectDate(row.date)">
+          <td>[[ row.date ]] <span class="text-muted">[[ row.weekday ]]</span></td>
+          <td>[[ row.weight ? row.weight + ' kg' : '-' ]]</td>
+          <td>[[ row.meal_count ? row.meal_count + ' 餐' : '-' ]]</td>
+          <td class="text-right">[[ row.calories ? row.calories + ' 千卡' : '-' ]]</td>
+          <td>[[ row.training_count ? row.training_count + ' 项 / ' + (row.training_calories || 0) + ' 千卡' : '-' ]]</td>
+          <td><span :class="row.creatine ? 'accent' : 'text-muted'">[[ row.creatine ? '✓' : '—' ]]</span></td>
+          <td><span :class="row.coffee ? 'accent' : 'text-muted'">[[ row.coffee ? '✓' : '—' ]]</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="section-title">🔍 [[ selectedLabel ]]详情</div>
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-title">🍽️ 饮食</div>
+      <div class="detail-list" v-if="today.meals.length">
+        <div class="detail-row" v-for="meal in today.meals" :key="meal.id">
+          <div class="detail-main">
+            <span class="pill" :class="mealTypeClass(meal.meal_type)">[[ meal.meal_type ]]</span>
+            [[ meal.description ]]
+          </div>
+          <div class="detail-meta">
+            <span>[[ meal.calories ]] 千卡</span>
+            <button class="delete-btn" type="button" title="删除" :disabled="saving.deleteId === 'meals:' + meal.id" @click="deleteRec('meals', meal.id)">×</button>
+          </div>
+        </div>
+      </div>
+      <p class="empty" v-else>还没记录饮食</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">💪 运动</div>
+      <div class="detail-list" v-if="today.training.length">
+        <div class="detail-row" v-for="item in today.training" :key="item.id">
+          <div class="detail-main">[[ item.exercise ]]</div>
+          <div class="detail-meta">
+            <span>[[ trainingDetail(item) ]]</span>
+            <button class="delete-btn" type="button" title="删除" :disabled="saving.deleteId === 'training:' + item.id" @click="deleteRec('training', item.id)">×</button>
+          </div>
+        </div>
+      </div>
+      <p class="empty" v-else>还没记录运动</p>
+    </div>
+  </section>
+
+  <div class="section-title">📦 数据导出</div>
+  <section class="card">
+    <div class="btn-row">
+      <a class="btn btn-outline btn-sm" href="/export/csv">📄 导出 CSV</a>
+      <a class="btn btn-outline btn-sm" href="/export/json">📋 导出 JSON</a>
+    </div>
+  </section>
+
+  <footer>
+    daycheck · 数据存储于 ~/.daycheck/ ·
+    <a href="#" @click.prevent="showCliHelp">CLI 命令参考</a>
+  </footer>
+
+  </template>
+
+  <div v-if="toastItem" class="toast" :class="toastItem.ok ? 'toast-ok' : 'toast-err'">[[ toastItem.message ]]</div>
+</div>
+
+<script>
+function localDateString(input) {
+  const d = input || new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
+const emptyToday = () => ({
+  date: localDateString(),
+  weekday: '',
+  weight: null,
+  morning_weight: null,
+  night_weight: null,
+  calorie_target: 2000,
+  total_calories: 0,
+  total_training_calories: 0,
+  meals: [],
+  training: [],
+  supplements: { creatine: false, coffee: false },
+  plan: null,
+});
+
+const app = Vue.createApp({
+  data() {
+    const now = localDateString();
+    return {
+      todayStr: now,
+      currentDate: now,
+      today: emptyToday(),
+      history: [],
+      energy: {
+        profile: {},
+        summary: { days: 14, profile_complete: false, avg_intake: 0, avg_exercise: 0, avg_deficit: null, predicted_weight_change_kg: null, observed: null },
+        rows: [],
+      },
+      auth: {
+        checking: true,
+        loading: false,
+        mode: 'login',
+        email: '',
+        password: '',
+        error: '',
+        user: null,
+      },
+      trainingOptions: ['骑行', '练腿', '练胸', '练背', '练肩', '跑步机爬坡', '跑步', '椭圆机', '游泳', 'HIIT', '瑜伽/拉伸'],
+      aiStatus: { loaded: false, configured: false, model: '' },
+      ai: {
+        input: '',
+        sending: false,
+        elapsed: 0,
+        timer: null,
+        messages: [
+          { role: 'assistant', content: '可以问我如何根据最近记录安排训练和饮食。建议先把近几天体重、饮食和运动记录补全。' },
+        ],
+      },
+      mealEstimate: null,
+      pageError: '',
+      loading: false,
+      toastItem: null,
+      toastTimer: null,
+      weightChart: null,
+      calorieChart: null,
+      forms: {
+        weight: { date: now, kg: '' },
+        body: { date: now, morning_weight: '', night_weight: '' },
+        profile: { sex: '', age: '', height_cm: '', activity_factor: '1.2', goal_weight_kg: '' },
+        meal: { date: now, meal_type: '', desc: '', calories: '' },
+        training: { date: now, exercise: '', calories_burned: '' },
+      },
+      saving: {
+        weight: false,
+        body: false,
+        profile: false,
+        meal: false,
+        training: false,
+        estimateCalories: false,
+        sup: null,
+        deleteId: null,
+      },
+    };
+  },
+  computed: {
+    selectedLabel() {
+      return this.dateLabel(this.currentDate);
+    },
+    calorieRemain() {
+      return Number(this.today.calorie_target || 0) - Number(this.today.total_calories || 0);
+    },
+  },
+  mounted() {
+    this.loadAuth();
+  },
+  beforeUnmount() {
+    if (this.weightChart) this.weightChart.destroy();
+    if (this.calorieChart) this.calorieChart.destroy();
+    clearInterval(this.ai.timer);
+  },
+  methods: {
+    dateLabel(value) {
+      if (value === this.todayStr) return '今日';
+      const dt = new Date(value + 'T00:00:00');
+      const names = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      return value.slice(5) + ' ' + names[dt.getDay()];
+    },
+    syncFormDates() {
+      this.forms.weight.date = this.currentDate;
+      this.forms.body.date = this.currentDate;
+      this.forms.meal.date = this.currentDate;
+      this.forms.training.date = this.currentDate;
+    },
+    shiftDate(delta) {
+      const dt = new Date(this.currentDate + 'T00:00:00');
+      dt.setDate(dt.getDate() + delta);
+      this.currentDate = localDateString(dt);
+      this.syncFormDates();
+      this.refreshAll();
+    },
+    goToday() {
+      this.currentDate = this.todayStr;
+      this.syncFormDates();
+      this.refreshAll();
+    },
+    onDateChange() {
+      this.syncFormDates();
+      this.refreshAll();
+    },
+    selectDate(value) {
+      if (value === this.currentDate) return;
+      this.currentDate = value;
+      this.syncFormDates();
+      this.refreshAll();
+    },
+    toast(message, ok = true) {
+      clearTimeout(this.toastTimer);
+      this.toastItem = { message, ok };
+      this.toastTimer = setTimeout(() => {
+        this.toastItem = null;
+      }, 2200);
+    },
+    async api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401) {
+          this.auth.user = null;
+        }
+        throw new Error(payload.error || '请求失败');
+      }
+      return payload;
+    },
+    async loadAuth() {
+      this.auth.checking = true;
+      try {
+        const res = await this.api('/api/auth/me');
+        this.auth.user = res.authenticated ? res.user : null;
+        if (this.auth.user) {
+          await Promise.all([this.refreshAll(), this.loadAiStatus()]);
+        }
+      } catch (err) {
+        this.auth.user = null;
+      } finally {
+        this.auth.checking = false;
+      }
+    },
+    async submitAuth() {
+      this.auth.loading = true;
+      this.auth.error = '';
+      try {
+        const endpoint = this.auth.mode === 'login' ? '/api/auth/login' : '/api/auth/register';
+        const res = await this.api(endpoint, {
+          method: 'POST',
+          body: JSON.stringify({
+            email: this.auth.email,
+            password: this.auth.password,
+          }),
+        });
+        this.auth.user = res.user;
+        this.auth.password = '';
+        await Promise.all([this.refreshAll(), this.loadAiStatus()]);
+      } catch (err) {
+        this.auth.error = err.message;
+      } finally {
+        this.auth.loading = false;
+      }
+    },
+    async logout() {
+      this.auth.loading = true;
+      try {
+        await this.api('/api/auth/logout', { method: 'POST', body: '{}' });
+      } catch (err) {
+      } finally {
+        this.auth.user = null;
+        this.today = emptyToday();
+        this.history = [];
+        this.pageError = '';
+        if (this.weightChart) { this.weightChart.destroy(); this.weightChart = null; }
+        if (this.calorieChart) { this.calorieChart.destroy(); this.calorieChart = null; }
+        this.auth.loading = false;
+      }
+    },
+    async refreshAll() {
+      this.loading = true;
+      this.pageError = '';
+      try {
+        await Promise.all([this.loadToday(), this.loadHistory(), this.loadCharts(), this.loadEnergy()]);
+      } catch (err) {
+        this.pageError = err.message || '数据加载失败';
+        this.toast(this.pageError, false);
+      } finally {
+        this.loading = false;
+      }
+    },
+    async loadToday() {
+      this.today = await this.api('/api/today?date=' + encodeURIComponent(this.currentDate));
+      this.forms.body.morning_weight = this.today.morning_weight || '';
+      this.forms.body.night_weight = this.today.night_weight || '';
+    },
+    async loadHistory() {
+      this.history = await this.api('/api/history?days=14');
+    },
+    async loadCharts() {
+      const [weights, calories] = await Promise.all([
+        this.api('/api/weights?days=30'),
+        this.api('/api/calories?days=14'),
+      ]);
+      await this.$nextTick();
+      this.drawWeightChart(weights);
+      this.drawCalorieChart(calories);
+    },
+    async loadEnergy() {
+      const data = await this.api('/api/energy?days=14');
+      this.energy = data;
+      const profile = data.profile || {};
+      this.forms.profile.sex = profile.sex || '';
+      this.forms.profile.age = profile.age || '';
+      this.forms.profile.height_cm = profile.height_cm || '';
+      this.forms.profile.activity_factor = String(profile.activity_factor || 1.2);
+      this.forms.profile.goal_weight_kg = profile.goal_weight_kg || '';
+    },
+    async loadAiStatus() {
+      try {
+        this.aiStatus = { loaded: true, ...(await this.api('/api/ai/status')) };
+      } catch (err) {
+        this.aiStatus = { loaded: true, configured: false, model: '' };
+      }
+    },
+    scrollChat() {
+      this.$nextTick(() => {
+        const el = this.$refs.chatLog;
+        if (el) el.scrollTop = el.scrollHeight;
+      });
+    },
+    startAiTimer() {
+      clearInterval(this.ai.timer);
+      this.ai.elapsed = 0;
+      this.ai.timer = setInterval(() => {
+        this.ai.elapsed += 1;
+      }, 1000);
+    },
+    stopAiTimer() {
+      clearInterval(this.ai.timer);
+      this.ai.timer = null;
+    },
+    async sendAiMessage(preset) {
+      const content = (preset || this.ai.input || '').trim();
+      if (!content || this.ai.sending) return;
+
+      this.ai.messages.push({ role: 'user', content });
+      this.ai.input = '';
+      this.ai.sending = true;
+      this.startAiTimer();
+      this.scrollChat();
+
+      try {
+        const res = await this.api('/api/ai/chat', {
+          method: 'POST',
+          body: JSON.stringify({ messages: this.ai.messages, days: 7 }),
+        });
+        this.ai.messages.push({ role: 'assistant', content: res.reply });
+      } catch (err) {
+        this.ai.messages.push({ role: 'assistant', content: err.message });
+        this.toast(err.message, false);
+      } finally {
+        this.ai.sending = false;
+        this.stopAiTimer();
+        this.scrollChat();
+      }
+    },
+    quickAiPrompt(content) {
+      this.sendAiMessage(content);
+    },
+    drawWeightChart(rows) {
+      if (!window.Chart || !this.$refs.weightChart) return;
+      if (this.weightChart) this.weightChart.destroy();
+      this.weightChart = new Chart(this.$refs.weightChart.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: rows.map(row => row.date.slice(5)),
+          datasets: [{
+            label: '体重 (kg)',
+            data: rows.map(row => row.weight),
+            borderColor: '#0f9f74',
+            backgroundColor: 'rgba(15, 159, 116, .10)',
+            borderWidth: 2.5,
+            fill: true,
+            tension: .35,
+            pointRadius: 4,
+            pointBackgroundColor: '#0f9f74',
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: rows.length > 0 } },
+          scales: {
+            y: { grace: '5%', ticks: { callback: value => value + ' kg' } },
+            x: { ticks: { maxTicksLimit: 10 } },
+          },
+        },
+      });
+    },
+    drawCalorieChart(rows) {
+      if (!window.Chart || !this.$refs.calorieChart) return;
+      if (this.calorieChart) this.calorieChart.destroy();
+      const values = rows.map(row => row.calories);
+      this.calorieChart = new Chart(this.$refs.calorieChart.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: rows.map(row => row.date.slice(5)),
+          datasets: [{
+            label: '热量摄入 (千卡)',
+            data: values,
+            backgroundColor: values.map(value => value > 2000 ? 'rgba(220, 38, 38, .62)' : 'rgba(15, 159, 116, .62)'),
+            borderColor: values.map(value => value > 2000 ? '#dc2626' : '#0f9f74'),
+            borderWidth: 1.5,
+            borderRadius: 6,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { grace: '10%', ticks: { callback: value => value + ' 千卡' } },
+            x: { ticks: { maxTicksLimit: 10 } },
+          },
+        },
+      });
+    },
+    mealTypeClass(type) {
+      return {
+        '早餐': 'pill-breakfast',
+        '午餐': 'pill-lunch',
+        '晚餐': 'pill-dinner',
+        '加餐': 'pill-snack',
+      }[type] || 'badge-blue';
+    },
+    trainingDetail(item) {
+      if (item.calories_burned !== null && item.calories_burned !== undefined) {
+        return item.calories_burned + ' 千卡';
+      }
+      const parts = [];
+      if (item.sets && item.reps) parts.push(item.sets + '组 × ' + item.reps + '次');
+      if (item.weight_kg) parts.push('@ ' + item.weight_kg + 'kg');
+      return parts.join(' ') || '-';
+    },
+    confidenceLabel(value) {
+      return { low: '低', medium: '中', high: '高' }[value] || '中';
+    },
+    signedKg(value) {
+      if (value === null || value === undefined) return '-';
+      const num = Number(value);
+      if (!Number.isFinite(num)) return '-';
+      return (num > 0 ? '+' : '') + num.toFixed(2);
+    },
+    async saveProfile() {
+      this.saving.profile = true;
+      try {
+        await this.api('/api/profile', {
+          method: 'POST',
+          body: JSON.stringify({
+            sex: this.forms.profile.sex,
+            age: Number(this.forms.profile.age),
+            height_cm: Number(this.forms.profile.height_cm),
+            activity_factor: Number(this.forms.profile.activity_factor),
+            goal_weight_kg: this.forms.profile.goal_weight_kg === '' ? null : Number(this.forms.profile.goal_weight_kg),
+          }),
+        });
+        this.toast('基础信息已保存');
+        await this.loadEnergy();
+      } catch (err) {
+        this.toast(err.message, false);
+      } finally {
+        this.saving.profile = false;
+      }
+    },
+    async submitBodyWeights() {
+      if (!this.forms.body.morning_weight && !this.forms.body.night_weight) {
+        this.toast('请至少填写醒来体重或睡前体重', false);
+        return;
+      }
+      this.saving.body = true;
+      try {
+        const res = await this.api('/api/body-weight', {
+          method: 'POST',
+          body: JSON.stringify({
+            date: this.forms.body.date || this.currentDate,
+            morning_weight: this.forms.body.morning_weight,
+            night_weight: this.forms.body.night_weight,
+          }),
+        });
+        this.currentDate = res.date;
+        this.syncFormDates();
+        this.toast('体重已记录');
+        await this.refreshAll();
+      } catch (err) {
+        this.toast(err.message, false);
+      } finally {
+        this.saving.body = false;
+      }
+    },
+    async estimateMealCalories() {
+      if (!this.forms.meal.desc) {
+        this.toast('请先输入食物描述', false);
+        return;
+      }
+      this.saving.estimateCalories = true;
+      this.mealEstimate = null;
+      try {
+        const res = await this.api('/api/ai/estimate-calories', {
+          method: 'POST',
+          body: JSON.stringify({
+            meal_type: this.forms.meal.meal_type,
+            desc: this.forms.meal.desc,
+          }),
+        });
+        this.forms.meal.calories = String(res.calories);
+        this.mealEstimate = res;
+        this.toast('已估算热量：' + res.calories + ' 千卡');
+      } catch (err) {
+        this.toast(err.message, false);
+      } finally {
+        this.saving.estimateCalories = false;
+      }
+    },
+    async submitWeight() {
+      const kg = Number(this.forms.weight.kg);
+      if (!Number.isFinite(kg) || kg <= 0) {
+        this.toast('请输入有效体重', false);
+        return;
+      }
+      this.saving.weight = true;
+      try {
+        const res = await this.api('/api/weight', {
+          method: 'POST',
+          body: JSON.stringify({ kg, date: this.forms.weight.date || this.currentDate }),
+        });
+        this.currentDate = res.date;
+        this.forms.weight.kg = '';
+        this.syncFormDates();
+        this.toast('体重已记录：' + kg + ' kg');
+        await this.refreshAll();
+      } catch (err) {
+        this.toast(err.message, false);
+      } finally {
+        this.saving.weight = false;
+      }
+    },
+    async submitMeal() {
+      const calories = Number(this.forms.meal.calories);
+      if (!this.forms.meal.meal_type || !this.forms.meal.desc || !Number.isInteger(calories) || calories < 0) {
+        this.toast('请填写完整饮食信息', false);
+        return;
+      }
+      this.saving.meal = true;
+      try {
+        const res = await this.api('/api/meal', {
+          method: 'POST',
+          body: JSON.stringify({
+            meal_type: this.forms.meal.meal_type,
+            desc: this.forms.meal.desc,
+            calories,
+            date: this.forms.meal.date || this.currentDate,
+          }),
+        });
+        this.currentDate = res.date;
+        this.forms.meal.desc = '';
+        this.forms.meal.calories = '';
+        this.mealEstimate = null;
+        this.syncFormDates();
+        this.toast('饮食已记录');
+        await this.refreshAll();
+      } catch (err) {
+        this.toast(err.message, false);
+      } finally {
+        this.saving.meal = false;
+      }
+    },
+    async submitTraining() {
+      const calories = Number(this.forms.training.calories_burned);
+      if (!this.forms.training.exercise || !Number.isInteger(calories) || calories < 0) {
+        this.toast('请填写运动项目和消耗千卡', false);
+        return;
+      }
+      this.saving.training = true;
+      try {
+        const res = await this.api('/api/training', {
+          method: 'POST',
+          body: JSON.stringify({
+            exercise: this.forms.training.exercise,
+            calories_burned: calories,
+            date: this.forms.training.date || this.currentDate,
+          }),
+        });
+        this.currentDate = res.date;
+        this.forms.training.exercise = '';
+        this.forms.training.calories_burned = '';
+        this.syncFormDates();
+        this.toast('运动已记录：消耗 ' + calories + ' 千卡');
+        await this.refreshAll();
+      } catch (err) {
+        this.toast(err.message, false);
+      } finally {
+        this.saving.training = false;
+      }
+    },
+    async checkSup(item) {
+      this.saving.sup = item;
+      try {
+        const res = await this.api('/api/supplement', {
+          method: 'POST',
+          body: JSON.stringify({ item, date: this.currentDate }),
+        });
+        this.toast((item === 'creatine' ? '肌酸' : '咖啡') + (res.value ? ' 已打卡' : ' 已取消'));
+        await this.refreshAll();
+      } catch (err) {
+        this.toast(err.message, false);
+      } finally {
+        this.saving.sup = null;
+      }
+    },
+    async deleteRec(table, id) {
+      if (!confirm('确定删除这条记录吗？')) return;
+      this.saving.deleteId = table + ':' + id;
+      try {
+        await this.api('/api/delete/' + table + '/' + id, { method: 'DELETE' });
+        this.toast('已删除');
+        await this.refreshAll();
+      } catch (err) {
+        this.toast(err.message, false);
+      } finally {
+        this.saving.deleteId = null;
+      }
+    },
+    showCliHelp() {
+      alert([
+        'daycheck today',
+        'daycheck weight <kg>',
+        'daycheck eat <餐别> <描述> <热量>',
+        'daycheck train <动作> <组数> <次数> [重量]',
+        'daycheck sup <肌酸|咖啡|both>',
+        'daycheck history',
+        'daycheck stats',
+        'daycheck plan',
+      ].join('\n'));
+    },
+  },
+});
+
+app.config.compilerOptions.delimiters = ['[[', ']]'];
+app.mount('#app');
+</script>
+</body>
+</html>
